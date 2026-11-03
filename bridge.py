@@ -294,9 +294,7 @@ class Bridge:
         logger.info(f"Transaction ID: {self.__tx_id}")
 
     @retry()
-    def __progress(self, xpath: str, tries: int) -> bool:
-
-        logger.debug("Getting progress status every 1sec")
+    def __progress(self, target: str, xpath: str, tries: int) -> bool:
 
         start: int = tries
 
@@ -307,7 +305,7 @@ class Bridge:
                 status = self.__driver.find_element_by_xpath(xpath).get_attribute("d")
 
                 if status == self.__status_done:
-                    logger.debug(f"Progress is done in {start - tries} tries")
+                    logger.debug(f"{target.capitalize()} progress is done in {start - tries} tries")
                     return True
 
             except NoSuchElementException:
@@ -316,7 +314,8 @@ class Bridge:
             tries -= 1
 
             if tries % 100 == 0:
-                logger.debug(f"Progress is not done yet. Remaining progress status tries: {tries}")
+                logger.debug(f"{target.capitalize()} progress is not done yet. "
+                             f"Remaining progress status tries: {tries}")
 
             sleep(1)
 
@@ -327,6 +326,7 @@ class Bridge:
         logger.debug("Checking status on source")
 
         return self.__progress(
+            self.__source_wallet.get_subnetwork(),
             f'//*[@id="src-status"]/{"span" if self.__bridge_name == "Skyline" else "div/div[2]"}'
             '//*[local-name()="svg"]//*[local-name()="path"]',
             tries
@@ -337,6 +337,7 @@ class Bridge:
         logger.debug("Checking status on bridge")
 
         return self.__progress(
+            "bridge",
             f'//*[@id="bridge-status"]/{"span" if self.__bridge_name == "Skyline" else "div/div[2]"}'
             '//*[local-name()="svg"]//*[local-name()="path"]',
             tries
@@ -347,6 +348,7 @@ class Bridge:
         logger.debug("Checking status on destination")
 
         return self.__progress(
+            self.__destination_wallet.get_subnetwork(),
             f'//*[@id="dest-status"]/{"span" if self.__bridge_name == "Skyline" else "div/div[2]"}'
             '//*[local-name()="svg"]//*[local-name()="path"]',
             tries
