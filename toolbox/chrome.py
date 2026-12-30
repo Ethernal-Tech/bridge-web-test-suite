@@ -175,6 +175,8 @@ class Chrome(WebDriver):
                 crx_path: str = os.path.join(self.__extensions_dir_path, crx)
                 extension_paths.append(self.__unpack_crx(crx_path, "/tmp/bridge-web-test-suite-extensions"))
 
+            self.__allow_regexp_in_metamask(os.path.join("/tmp/bridge-web-test-suite-extensions", "MetaMask"))
+
             # Chrome honors only the last --load-extension switch, so all paths go into a single comma-separated one
             load_extension_arg: str = f"--load-extension={','.join(extension_paths)}"
             self.__chrome_options.add_argument(load_extension_arg)
@@ -286,6 +288,26 @@ class Chrome(WebDriver):
         logger.debug(f"{Path(crx_path).name} unpacked to {extension_path}")
 
         return extension_path
+
+    @staticmethod
+    def __allow_regexp_in_metamask(extension_path: str) -> None:
+
+        # MetaMask's LavaMoat runtime blocks access to most globals on its pages ("scuttling mode").
+        # ChromeDriver uses RegExp when locating elements, so without this exception
+        # every find_element call on a MetaMask page fails with InvalidSelectorException
+        runtime_path: str = os.path.join(extension_path, "scripts", "runtime-lavamoat.js")
+        exceptions_start: str = '"scuttlerName":"SCUTTLER","exceptions":['
+
+        with open(runtime_path, "r", encoding="utf-8") as f:
+            runtime: str = f.read()
+
+        if runtime.count(exceptions_start) != 1:
+            raise ValueError(f"LavaMoat scuttling exceptions not found in {runtime_path}")
+
+        with open(runtime_path, "w", encoding="utf-8") as f:
+            f.write(runtime.replace(exceptions_start, f'{exceptions_start}"RegExp",'))
+
+        logger.debug("RegExp added to MetaMask LavaMoat scuttling exceptions")
 
     def get_init_tab(self) -> str:
 
